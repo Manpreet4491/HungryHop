@@ -1,0 +1,15 @@
+resources:
+  pipelines:
+    hop_pipeline:
+      name: hop_pipeline
+      libraries:
+        - glob:
+            include: ../src/hop_pipeline/transformations/**
+      catalog: hop
+      channel: CURRENT
+      continuous: false
+      parent_path: /Workspace/Users/botmanpreet2021@gmail.com/HungryHop/hop_pipeline
+      photon: true
+      root_path: ../src/hop_pipeline
+      schema: silver
+      serverless: true

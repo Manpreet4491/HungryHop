@@ -1,0 +1,62 @@
+{
+  "requirement": "R11 — four UC tool functions + gold_answers + compensation probe results",
+  "as_of_date": "2026-08-31",
+  "created": "2026-11-30",
+  "functions": {
+    "lookup_order": {
+      "signature": "hop.genai.lookup_order(order_id STRING) RETURNS TABLE",
+      "source": "hop.gold.orders_enriched + most-recent ticket issue code from hop.raw.support_tickets",
+      "serverless_check": "PASS — ORD-50003 row returned with ticket_issue_code RIDER_DELAY",
+      "warehouse_check": "SUCCEEDED on d69ebee515cdbada"
+    },
+    "search_sop": {
+      "signature": "hop.genai.search_sop(query STRING) RETURNS TABLE (chunk_id, doc_name, heading, text, score)",
+      "source": "vector_search HYBRID top-5 over hop.genai.sop_chunks_idx",
+      "serverless_check": "PASS — top hit 03_Late_Delivery_Compensation_Instant.md#coupon-amount",
+      "warehouse_check": "SUCCEEDED on d69ebee515cdbada"
+    },
+    "decide_compensation": {
+      "signature": "hop.genai.decide_compensation(issue_code, order_status, delivery_class, minutes_past_promise, customer_tier, order_value) RETURNS STRING",
+      "model_calls": 0,
+      "rules": "fault from issue code (doc 01); late: instant > 5 / standard > 20 (docs 03/04); base coupon 40/60; tier multiplier free x1 / hop_plus x1.5 / hop_pro x2 only when restaurant/rider at fault (doc 05); customer fault: nothing; cancelled not-at-fault: 100% refund (doc 06); refund replaces coupon",
+      "trap_checks": "7/7 PASS (hop_pro standard 26m -> 120.00; unknown fault -> base only; customer fault -> NONE; on time -> NONE; cancelled+restaurant -> full refund 999.99; cancelled+customer -> NONE; hop_plus instant 12m -> 60.00)",
+      "warehouse_check": "SUCCEEDED on d69ebee515cdbada"
+    },
+    "answer_sop_question": {
+      "signature": "hop.genai.answer_sop_question(question STRING) RETURNS STRING",
+      "design": "search_sop hybrid top-5 -> ai_query(system.ai.meta-llama-3-3-70b-instruct, temperature 0, responseFormat single-top-level-field DDL) -> tolerant from_json with regex fallback (LLM sometimes emits a raw newline inside the answer string) -> citations intersected with retrieved ids, bare, 1-5; exactly 'not in sop' + no citations when unanswered",
+      "unanswerable_check": "PASS — 'What is the company annual revenue for 2025?' -> not in sop, no citations",
+      "warehouse_check": "SUCCEEDED on d69ebee515cdbada"
+    }
+  },
+  "chunk_id_convention_fix": {
+    "problem": "hop.genai.sop_chunks was originally loaded with chunk_id = doc-NN; gold_set.json expects '<doc file name>#<slug of heading>'",
+    "fix": "rebuilt 36 chunks via Files API (DELETE + INSERT, CDF retained); forced index resync via POST /api/2.0/vector-search/indexes/hop.genai.sop_chunks_idx/sync; verified all 18 gold expected chunks resolve and hybrid search returns new ids (sql/r10_sop_chunks.sql updated to match)"
+  },
+  "gold_answers": {
+    "table": "hop.genai.gold_answers (question_id, question, answer, cited_chunk_ids ARRAY<STRING>, unanswerable BOOLEAN)",
+    "rows": 19,
+    "unanswerable_rows": 0,
+    "retrieval_metrics_sql": "posexplode over cited_chunk_ids joined to gold_set expectations, G19 excluded per its sentinel note",
+    "hit_rate_at_5": 1.0,
+    "mrr": 1.0,
+    "rank_breakdown": "18 expected chunks at rank 1",
+    "fact_coverage_llm_judge_temp_0": "18/18 questions with all expected_facts present",
+    "g19_multihop": "ORD-50003: delivered standard, 26 min past promise (> 20) -> late under Standard SOP; base Rs 60 x hop_pro x2 = Rs 120 coupon; cites 04#when-an-order-counts-as-late, 04#coupon-amount, 05#coupon-multipliers"
+  },
+  "compensation_probe_results": {
+    "table": "hop.genai.compensation_probe_results (ticket/order facts + function_result + py_expected + match)",
+    "probes": 24,
+    "resolved": 24,
+    "match_vs_independent_python": "24/24 PASS (decision, coupon_amount, refund_amount, reason_code all equal)",
+    "reason_code_distribution": {
+      "LATE_COUPON_WITH_TIER_MULTIPLIER": 14,
+      "CANCELLED_REFUND_FULL": 3,
+      "ON_TIME_NO_COMPENSATION": 3,
+      "LATE_COUPON_BASE_NO_MULTIPLIER": 2,
+      "CANCELLED_CUSTOMER_FAULT_NO_REFUND": 1,
+      "CUSTOMER_FAULT_NO_COMPENSATION": 1
+    }
+  },
+  "overall": "PASS"
+}

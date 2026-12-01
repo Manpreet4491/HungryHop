@@ -1,0 +1,27 @@
+{
+  "probe": "r12_sop_probe",
+  "trace_id": "tr-8ad40f01b6b73618e56b794018b4641d",
+  "question": "What coupon multiplier applies for a hop_plus customer when the rider is at fault, and what coupon does that customer get for a late Standard order?",
+  "tool_calls": [
+    {
+      "tool": "search_sop",
+      "arguments": {"query": "coupon multiplier hop_plus rider at fault"},
+      "top_chunks": [
+        "05_Membership_Tiers_and_Coupon_Scaling.md#coupon-multipliers",
+        "05_Membership_Tiers_and_Coupon_Scaling.md#when-the-multiplier-applies",
+        "04_Late_Delivery_Compensation_Standard.md#coupon-amount"
+      ]
+    }
+  ],
+  "final_answer": "For a hop_plus customer when the rider is at fault, the coupon multiplier is 1.5. The customer gets a coupon of Rs 60 * 1.5 = Rs 90 for a late Standard order [05_Membership_Tiers_and_Coupon_Scaling.md#coupon-multipliers, 04_Late_Delivery_Compensation_Standard.md#coupon-amount].",
+  "cited_chunk_ids": [
+    "05_Membership_Tiers_and_Coupon_Scaling.md#coupon-multipliers",
+    "04_Late_Delivery_Compensation_Standard.md#coupon-amount"
+  ],
+  "checks": {
+    "only_sop_tools_used": true,
+    "cites_05_tier_doc": true,
+    "cites_04_standard_doc": true,
+    "multiplier_and_amount_correct": "1.5 / Rs 90"
+  }
+}

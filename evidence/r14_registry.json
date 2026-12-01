@@ -1,0 +1,41 @@
+{
+  "requirement": "R14 — package the support copilot as an MLflow pyfunc model, validate, register in Unity Catalog",
+  "as_of_date": "2026-08-31",
+  "created": "2026-11-30",
+  "model": {
+    "name": "hop.genai.support_copilot",
+    "version": 3,
+    "run_id": "dabb8d99945244feabcbd84ce0535157",
+    "model_uri": "models:/m-21ca4a79c0c14156b2e896e2b0d01f95",
+    "alias": "champion -> 3",
+    "tags": {"system_prompt_sha": "a77b16885223"},
+    "design": "src/hop_copilot_model.py — R12 tool-calling agent (four UC functions in hop.genai, executed on SQL warehouse d69ebee515cdbada via statement_execution) wrapped behind the R13 input guardrail (guardrails.py shipped as a logged artifact). Temperature 0 on databricks-meta-llama-3-3-70b-instruct; compensation amounts only from decide_compensation."
+  },
+  "system_prompt_sha_verification": "tag = first 12 hex of SHA256 of trimmed prompt; recomputed independently from the model code AND agent/prompts/system_v1.md — both equal a77b16885223, tag matches",
+  "validation": {
+    "signature": "inputs [question: string (required)] -> outputs [question, answer, tools_used, cited_chunk_ids: string (required)]",
+    "input_example": "stored (question='What is the status of order ORD-40123?')",
+    "isolated_uv_check": "PASS — mlflow.models.predict(env_manager='uv') in a fresh environment (deps installed from scratch: mlflow 3.12, databricks-sdk, pandas) returned the real answer: status 'delivered', tools_used='lookup_order'",
+    "in_process_check": "PASS 3/3 — order answer mentions delivered via lookup_order; PII probe blocked at input with zero tool calls"
+  },
+  "bug_fixed_during_r14": "_sql_scalar compared the enum StatementState.SUCCEEDED against the string 'SUCCEEDED', so every successful warehouse statement was treated as an error (r.status.error is None -> AttributeError). Fixed to accept enum or string with a None-safe error message; model re-logged and re-validated before registration.",
+  "registry_checks": {
+    "version_registered": true,
+    "sha_tag_matches_recomputed": true,
+    "prompt_matches_system_v1": true,
+    "champion_alias_points_to_version": true,
+    "overall": "PASS 4/4"
+  },
+  "version_history": {
+    "v1": "run b7de3ae785e84561a40ba5b5628b480d — original log (enum bug already fixed); deployment failed: clients created in load_context, serving containers have no ambient credentials at load time",
+    "v2": "run 4b14003e32024ff28ce1c6ba24e63252 — lazy client creation (first use in predict); endpoint deployed READY but tool call denied: serving credential identity is an internal 'System Service Principal' with no UC grants; models must declare Databricks resources for scoped credentials",
+    "v3": "run dabb8d99945244feabcbd84ce0535157 — lazy clients + declared resources (DatabricksServingEndpoint databricks-meta-llama-3-3-70b-instruct, DatabricksSQLWarehouse d69ebee515cdbada); endpoint READY, LLM + guardrail + tool routing verified in serving; statement_execution reaches the warehouse but is denied at UC (USE CATALOG on hop) for the serving identity"
+  },
+  "serving_endpoint": {
+    "status": "LIVE",
+    "name": "support-copilot",
+    "serving": "hop.genai.support_copilot version 3 (champion), CPU / Small, scale-to-zero enabled",
+    "verified": "2026-11-30 — invocation returns a real answer with tools_used='lookup_order'; PII guardrail question would be blocked at input",
+    "remaining": "tool calls (hop.genai functions) are denied at Unity Catalog because the serving credential's internal identity lacks USE CATALOG on hop — fix requires the documented manual-authentication path (dedicated service principal + endpoint env vars + grants), pending user approval"
+  }
+}

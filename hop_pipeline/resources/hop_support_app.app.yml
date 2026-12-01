@@ -1,0 +1,6 @@
+resources:
+  apps:
+    hop_support_app:
+      name: hop-support-app
+      description: 'HungryHop support copilot chat app — serves the R12/R13 agent behind the support-copilot model serving endpoint (R14)'
+      source_code_path: ../hop-support-app

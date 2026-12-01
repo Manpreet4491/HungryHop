@@ -1,0 +1,11 @@
+# hop-support-app (HungryHop, R15) - Databricks App config.
+# The app talks to the `support-copilot` model serving endpoint (R14) which serves
+# hop.genai.support_copilot@champion - the R12 agent wrapped behind the R13 input
+# guardrail. The app's service principal holds CAN_QUERY on the endpoint.
+command:
+  - python
+  - app.py
+
+env:
+  - name: SERVING_ENDPOINT
+    value: support-copilot

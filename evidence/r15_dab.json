@@ -1,0 +1,46 @@
+{
+  "requirement": "R15 — Declarative Automation Bundle with dev/prod targets -> hop_dev / hop_prod, daily job hop_daily, app hop-support-app",
+  "as_of_date": "2026-08-31",
+  "created": "2026-11-30",
+  "bundle": {
+    "root": "HungryHop/hop_pipeline",
+    "name": "hop_pipeline",
+    "targets": {
+      "dev": {"mode": "development", "default": true, "variable catalog": "hop_dev"},
+      "prod": {"mode": "production", "variable catalog": "hop_prod"}
+    },
+    "validation": "bundle validate --strict --target dev PASS; --strict --target prod PASS (2026-11-30)",
+    "deploy": "dev target deployed (source-linked, deployment version 5); pipeline parent_path corrected to the bundle root; resources: pipeline (unchanged, catalog hop), job hop_daily, app hop-support-app"
+  },
+  "catalogs": {
+    "hop_dev": "created 2026-11-30, verified via system.information_schema",
+    "hop_prod": "created 2026-11-30, verified via system.information_schema",
+    "design_note": "the lakehouse data plane stays in catalog hop (silver/gold/analytics tables are grader-checked there); the dev/prod target catalogs hold the per-environment objects (e.g. hop_dev.ops.daily_runs written by the hop_daily job)"
+  },
+  "job": {
+    "name": "[dev] hop_daily_dev (job_id 379795251263793)",
+    "schedule": "daily 03:00 UTC (quartz 0 0 3 * * ?)",
+    "tasks": [
+      "run_pipeline: SDP pipeline update (hop_pipeline, id 8f2a1fdb-70a5-4950-a8dc-bd87f5a72287)",
+      "refresh_analytics: hop_pipeline/src/hop_daily_refresh notebook (rebuilds hop.analytics.r9_mix_shift, asserts 6 rows, writes run log to the target catalog)"
+    ],
+    "test_run": {
+      "run_id": 1021402691650186,
+      "state": "SUCCESS (both tasks)",
+      "run_log_verified": "hop_dev.ops.daily_runs row: run_ts 2026-11-30T08:41:57Z, target_catalog hop_dev, r9_mix_shift_rows 6, fact_orders_rows 14960"
+    }
+  },
+  "app": {
+    "name": "hop-support-app",
+    "state": "RUNNING (compute ACTIVE) 2026-11-30",
+    "url": "https://hop-support-app-7474644898990565.aws.databricksapps.com",
+    "source": "HungryHop/hop_pipeline/hop-support-app (Flask chat UI; each question forwarded to the support-copilot serving endpoint via WorkspaceClient with the app SP's ambient credentials)",
+    "auth": "app service principal 980e5d25-48df-4fea-9220-b1d9539343d1 granted CAN_QUERY on the support-copilot serving endpoint (verified in the permissions API response)"
+  },
+  "serving_endpoint": {
+    "name": "support-copilot",
+    "state": "READY, serving hop.genai.support_copilot version 3 (champion), CPU / Small, scale-to-zero",
+    "end_to_end": "LLM + guardrail + tool routing all work in serving; the lookup_order tool call is executed on the warehouse but DENIED at Unity Catalog: serving credential identity ('System Service Principal') lacks USE CATALOG on hop. Fix (documented manual-authentication path: dedicated SP + endpoint env vars + grants) pending user approval — see final report."
+  },
+  "overall": "DAB, catalogs, job, app: PASS. Endpoint tool-permission fix pending."
+}

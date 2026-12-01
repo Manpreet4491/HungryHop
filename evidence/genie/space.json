@@ -1,0 +1,256 @@
+{
+  "version": 2,
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "hop.analytics.fact_orders"
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "c36a83a9410f44d7944954c2b0779191",
+        "content": [
+          "## Late-delivery rules for HungryHop\n",
+          "\n",
+          "- **Delivery time is measured from the accepted event.** Use the actual_minutes column: it is the delivery time in minutes measured from the accepted (accepted-for-delivery) event.\n",
+          "- **An order is LATE when its delivery time exceeds the threshold for its delivery class.** The thresholds are numbers: instant = 5 minutes, standard = 20 minutes. Concretely: a delivered instant order is late when actual_minutes > 5; a delivered standard order is late when actual_minutes > 20.\n",
+          "- **Late rate** = late delivered orders divided by delivered orders, computed per delivery class with that class's own threshold. Never compare an instant order to the standard threshold or vice versa.\n",
+          "- **Statuses** are delivered and cancelled. Only delivered orders carry delivery times. Do not count cancelled orders in any delivery-time or late-rate denominator.\n",
+          "- **placed_date_key** is an integer in yyyymmdd form, covering 20260601 through 20260831 (e.g. July 2026 is placed_date_key BETWEEN 20260701 AND 20260731).\n",
+          "- **order_value** is in INR. Express rates (cancellation rate, late rate) as decimals between 0 and 1 rounded to 4 decimal places."
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "41fc144e11a4497581bb20729c74966e",
+        "question": [
+          "HH EX02: What is the late rate for instant deliveries?"
+        ],
+        "sql": [
+          "SELECT AVG(CASE WHEN actual_minutes > 5 THEN 1.0 ELSE 0.0 END) AS late_rate\n",
+          "FROM hop.analytics.fact_orders\n",
+          "WHERE delivery_class = 'instant' AND status = 'delivered'"
+        ]
+      },
+      {
+        "id": "461d6876744c44cb816b393cd02fe13d",
+        "question": [
+          "HH EX01: What is the cancellation rate?"
+        ],
+        "sql": [
+          "SELECT AVG(CASE WHEN status = 'cancelled' THEN 1.0 ELSE 0.0 END) AS cancellation_rate\n",
+          "FROM hop.analytics.fact_orders"
+        ]
+      },
+      {
+        "id": "4afa8f3ef15d4122bb33157e412c24c4",
+        "question": [
+          "HH EX03: How many orders are there per delivery class?"
+        ],
+        "sql": [
+          "SELECT delivery_class, COUNT(*) AS orders\n",
+          "FROM hop.analytics.fact_orders\n",
+          "GROUP BY delivery_class"
+        ]
+      }
+    ]
+  },
+  "benchmarks": {
+    "questions": [
+      {
+        "id": "9ba062d902f145449bfe67870b940e75",
+        "question": [
+          "What is the overall cancellation rate?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT AVG(CASE WHEN status = 'cancelled' THEN 1.0 ELSE 0.0 END) AS cancellation_rate\n",
+              "FROM hop.analytics.fact_orders"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B03: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "8f75784d99744284b8a7d0b39880d89f",
+        "question": [
+          "How many delivered orders are there?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT COUNT(*) AS delivered_orders\n",
+              "FROM hop.analytics.fact_orders\n",
+              "WHERE status = 'delivered'"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B02: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "834d0afd36424d248bfc161590a08245",
+        "question": [
+          "What is the late rate for instant deliveries?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT AVG(CASE WHEN actual_minutes > 5 THEN 1.0 ELSE 0.0 END) AS late_rate\n",
+              "FROM hop.analytics.fact_orders\n",
+              "WHERE delivery_class = 'instant' AND status = 'delivered'"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B04: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "78e133382bb842609bfc27a07ce920b6",
+        "question": [
+          "On which day were the most orders placed?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT placed_date_key, COUNT(*) AS orders\n",
+              "FROM hop.analytics.fact_orders\n",
+              "GROUP BY placed_date_key\n",
+              "ORDER BY orders DESC\n",
+              "LIMIT 1"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B10: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "6aba0e4d365a48ec9d4b206e0ab79c9f",
+        "question": [
+          "What is the late rate for standard deliveries?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT AVG(CASE WHEN actual_minutes > 20 THEN 1.0 ELSE 0.0 END) AS late_rate\n",
+              "FROM hop.analytics.fact_orders\n",
+              "WHERE delivery_class = 'standard' AND status = 'delivered'"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B05: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "6321953304cb401aa2add0fa4b010589",
+        "question": [
+          "How many orders are in the order fact table?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT COUNT(*) AS total_orders\n",
+              "FROM hop.analytics.fact_orders"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B01: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "502fd901c7624b738340cd5fb584df5f",
+        "question": [
+          "How many orders were placed in July 2026?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT COUNT(*) AS july_orders\n",
+              "FROM hop.analytics.fact_orders\n",
+              "WHERE placed_date_key BETWEEN 20260701 AND 20260731"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B07: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "3f0e0e1a64344e50a2a61f15af6abb8c",
+        "question": [
+          "What is the average delivery time in minutes for delivered orders, by delivery class?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT delivery_class, AVG(actual_minutes) AS avg_delivery_minutes\n",
+              "FROM hop.analytics.fact_orders\n",
+              "WHERE status = 'delivered'\n",
+              "GROUP BY delivery_class"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B09: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "1a58044198f34be5869ac74f632e6be8",
+        "question": [
+          "How many orders are there per delivery class?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT delivery_class, COUNT(*) AS orders\n",
+              "FROM hop.analytics.fact_orders\n",
+              "GROUP BY delivery_class"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B06: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      },
+      {
+        "id": "0ab100525a0849be894b78c3d59db00b",
+        "question": [
+          "What is the total order value of delivered orders?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT SUM(order_value) AS delivered_gmv\n",
+              "FROM hop.analytics.fact_orders\n",
+              "WHERE status = 'delivered'"
+            ]
+          }
+        ],
+        "evaluation_note": [
+          "Benchmark B08: grader runs the produced query; answer must be a single SELECT or WITH query."
+        ]
+      }
+    ]
+  }
+}

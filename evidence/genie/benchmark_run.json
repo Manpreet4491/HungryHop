@@ -1,0 +1,54 @@
+{
+  "results": [
+    {
+      "id": "B01",
+      "question": "How many orders are in the order fact table?",
+      "genie_sql": "SELECT COUNT(*) AS total_orders FROM `hop`.`analytics`.`fact_orders`"
+    },
+    {
+      "id": "B02",
+      "question": "How many delivered orders are there?",
+      "genie_sql": "SELECT COUNT(*) AS delivered_orders\nFROM `hop`.`analytics`.`fact_orders`\nWHERE `status` ILIKE '%delivered%' AND `status` IS NOT NULL"
+    },
+    {
+      "id": "B03",
+      "question": "What is the overall cancellation rate?",
+      "genie_sql": "SELECT ROUND(AVG(CASE WHEN `status` = 'cancelled' THEN 1.0 ELSE 0.0 END), 4) AS cancellation_rate FROM `hop`.`analytics`.`fact_orders`"
+    },
+    {
+      "id": "B04",
+      "question": "What is the late rate for instant deliveries?",
+      "genie_sql": "SELECT ROUND(AVG(CASE WHEN fact_orders.actual_minutes > 5 THEN 1.0 ELSE 0.0 END), 4) AS late_rate\nFROM hop.analytics.fact_orders\nWHERE fact_orders.delivery_class = 'instant' AND fact_orders.status = 'delivered'"
+    },
+    {
+      "id": "B05",
+      "question": "What is the late rate for standard deliveries?",
+      "genie_sql": "SELECT ROUND(AVG(CASE WHEN actual_minutes > 20 THEN 1.0 ELSE 0.0 END), 4) AS late_rate\nFROM hop.analytics.fact_orders\nWHERE delivery_class = 'standard' AND status = 'delivered'"
+    },
+    {
+      "id": "B06",
+      "question": "How many orders are there per delivery class?",
+      "genie_sql": "SELECT `delivery_class`, COUNT(*) AS orders\nFROM `hop`.`analytics`.`fact_orders`\nWHERE `delivery_class` IS NOT NULL\nGROUP BY `delivery_class`"
+    },
+    {
+      "id": "B07",
+      "question": "How many orders were placed in July 2026?",
+      "genie_sql": "SELECT COUNT(*) AS orders_july_2026\nFROM `hop`.`analytics`.`fact_orders`\nWHERE `placed_date_key` BETWEEN 20260701 AND 20260731"
+    },
+    {
+      "id": "B08",
+      "question": "What is the total order value of delivered orders?",
+      "genie_sql": "SELECT SUM(`order_value`) AS total_order_value\nFROM `hop`.`analytics`.`fact_orders`\nWHERE `status` = 'delivered' AND `order_value` IS NOT NULL"
+    },
+    {
+      "id": "B09",
+      "question": "What is the average delivery time in minutes for delivered orders, by delivery class?",
+      "genie_sql": "SELECT `delivery_class`, AVG(`actual_minutes`) AS avg_delivery_time_minutes\nFROM `hop`.`analytics`.`fact_orders`\nWHERE `status` = 'delivered' AND `actual_minutes` IS NOT NULL AND `delivery_class` IS NOT NULL\nGROUP BY `delivery_class`"
+    },
+    {
+      "id": "B10",
+      "question": "On which day were the most orders placed?",
+      "genie_sql": "WITH ranked_days AS (\n  SELECT \n    `placed_date_key`, \n    COUNT(*) AS orders_count,\n    RANK() OVER (ORDER BY COUNT(*) DESC) AS rank\n  FROM `hop`.`analytics`.`fact_orders`\n  WHERE `placed_date_key` IS NOT NULL\n  GROUP BY `placed_date_key`\n)\nSELECT `placed_date_key`, orders_count\nFROM ranked_days\nWHERE rank = 1"
+    }
+  ]
+}

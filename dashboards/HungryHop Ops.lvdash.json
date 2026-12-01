@@ -1,0 +1,630 @@
+{
+  "datasets": [
+    {
+      "name": "ops_metrics",
+      "displayName": "Ops Metrics",
+      "config": {
+        "source": "hop.analytics.fact_orders",
+        "measures": [
+          {
+            "name": "order_count",
+            "expr": "COUNT(1)",
+            "comment": "all orders"
+          },
+          {
+            "name": "delivered_orders",
+            "expr": "COUNT(1) FILTER (WHERE status = 'delivered')",
+            "comment": "orders with status delivered"
+          },
+          {
+            "name": "cancellation_rate",
+            "expr": "COUNT(1) FILTER (WHERE status = 'cancelled') / COUNT(1)",
+            "format": {
+              "type": "percentage",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            },
+            "comment": "cancelled orders divided by all orders"
+          },
+          {
+            "name": "avg_delivery_minutes",
+            "expr": "AVG(actual_minutes) FILTER (WHERE status = 'delivered')",
+            "format": {
+              "type": "number",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            },
+            "comment": "average actual_minutes of delivered orders"
+          },
+          {
+            "name": "late_rate",
+            "expr": "COUNT(1) FILTER (WHERE status = 'delivered' AND minutes_past_promise > 0) / COUNT(1) FILTER (WHERE status = 'delivered')",
+            "format": {
+              "type": "percentage",
+              "decimalPlaces": {
+                "type": "exact",
+                "places": 2.0
+              }
+            },
+            "comment": "late orders (delivered with minutes_past_promise > 0) divided by delivered orders"
+          },
+          {
+            "name": "gmv",
+            "expr": "SUM(order_value) FILTER (WHERE status = 'delivered')",
+            "format": {
+              "type": "currency",
+              "currencyCode": "INR",
+              "abbreviation": "compact"
+            },
+            "comment": "total order_value of delivered orders, in rupees"
+          }
+        ],
+        "version": "1.1",
+        "comment": "Order operations metrics over the analytics fact table, by delivery class, city and placement date",
+        "dimensions": [
+          {
+            "name": "delivery_class",
+            "expr": "source.delivery_class",
+            "comment": "instant or standard delivery"
+          },
+          {
+            "name": "placed_date",
+            "expr": "dim_date.full_date",
+            "comment": "order placement date"
+          },
+          {
+            "name": "city",
+            "expr": "dim_zone.city",
+            "comment": "delivery zone city"
+          }
+        ],
+        "joins": [
+          {
+            "name": "dim_zone",
+            "source": "hop.analytics.dim_zone",
+            "cardinality": "many_to_one",
+            "on": "source.zone_sk = dim_zone.zone_sk",
+            "rely": {
+              "atMostOneMatch": true
+            }
+          },
+          {
+            "name": "dim_date",
+            "source": "hop.analytics.dim_date",
+            "cardinality": "many_to_one",
+            "on": "source.placed_date_key = dim_date.date_key",
+            "rely": {
+              "atMostOneMatch": true
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "ops_overview",
+      "displayName": "Ops Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "kpi_orders",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "orders",
+                      "expression": "MEASURE(`order_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Total Orders",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "orders",
+                  "displayName": "Orders",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_delivered",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "delivered",
+                      "expression": "MEASURE(`delivered_orders`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Delivered Orders",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "delivered",
+                  "displayName": "Delivered",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_cancellation",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "cancel_rate",
+                      "expression": "MEASURE(`cancellation_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Cancellation Rate",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "cancel_rate",
+                  "displayName": "Cancellation Rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_late",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "late",
+                      "expression": "MEASURE(`late_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "frame": {
+                "title": "Late Rate",
+                "showTitle": true
+              },
+              "encodings": {
+                "value": {
+                  "fieldName": "late",
+                  "displayName": "Late Rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "orders_trend",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "placed_date",
+                      "expression": "`placed_date`"
+                    },
+                    {
+                      "name": "orders",
+                      "expression": "MEASURE(`order_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "frame": {
+                "title": "Orders Over Time",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "placed_date",
+                  "displayName": "Placed Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "orders",
+                  "displayName": "Orders",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "orders_by_city",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "city",
+                      "expression": "`city`"
+                    },
+                    {
+                      "name": "orders",
+                      "expression": "MEASURE(`order_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Orders by City",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "city",
+                  "displayName": "City",
+                  "scale": {
+                    "type": "categorical",
+                    "categorySize": {
+                      "type": "number-of-categories",
+                      "number": 10
+                    },
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "orders"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "orders",
+                  "displayName": "Orders",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "orders_by_class",
+            "queries": [
+              {
+                "name": "main",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "delivery_class",
+                      "expression": "`delivery_class`"
+                    },
+                    {
+                      "name": "orders",
+                      "expression": "MEASURE(`order_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "frame": {
+                "title": "Orders by Delivery Class",
+                "showTitle": true
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "delivery_class",
+                  "displayName": "Delivery Class",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "orders",
+                  "displayName": "Orders",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "global_filters",
+      "displayName": "Global Filters",
+      "layout": [
+        {
+          "widget": {
+            "name": "cityfilter",
+            "queries": [
+              {
+                "name": "city_domain",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "city",
+                      "expression": "`city`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "showTitle": true,
+                "title": "City"
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "city",
+                    "queryName": "city_domain",
+                    "displayName": "City"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "classfilter",
+            "queries": [
+              {
+                "name": "class_domain",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "delivery_class",
+                      "expression": "`delivery_class`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "frame": {
+                "showTitle": true,
+                "title": "Delivery Class"
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "delivery_class",
+                    "queryName": "class_domain",
+                    "displayName": "Delivery Class"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "daterangefilter",
+            "queries": [
+              {
+                "name": "date_domain",
+                "query": {
+                  "datasetName": "ops_metrics",
+                  "fields": [
+                    {
+                      "name": "placed_date",
+                      "expression": "`placed_date`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "frame": {
+                "showTitle": true,
+                "title": "Placed Date"
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "placed_date",
+                    "queryName": "date_domain",
+                    "displayName": "Placed Date"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1"
+    }
+  ]
+}

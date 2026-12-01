@@ -1,0 +1,19 @@
+resources:
+  jobs:
+    hop_daily:
+      name: hop_daily_${bundle.target}
+      description: 'Daily HungryHop refresh: run the hop_pipeline SDP update, rebuild analytics, and log the run into the target catalog (${var.catalog})'
+      schedule:
+        quartz_cron_expression: '0 0 3 * * ?'
+        timezone_id: 'UTC'
+      tasks:
+        - task_key: run_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.hop_pipeline.id}
+        - task_key: refresh_analytics
+          depends_on:
+            - task_key: run_pipeline
+          notebook_task:
+            notebook_path: ../src/hop_daily_refresh.ipynb
+            base_parameters:
+              catalog: ${var.catalog}
